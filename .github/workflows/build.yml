@@ -2,7 +2,6 @@ name: build
 
 on:
   push:
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -31,7 +30,19 @@ jobs:
           name: TvController
           path: dist/TvController.exe
 
-      - name: Release
+      - name: Publish to latest-exe Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: latest-exe
+          name: Windows exe (latest)
+          body: |
+            每次 push 自动构建的 Windows 遥控器 exe（单文件）。
+
+            - 打开B站 / 关机待机 / 返回 / 主页 / 音量 / 静音
+          files: dist/TvController.exe
+          prerelease: true
+
+      - name: Publish to version Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v3
         with:
