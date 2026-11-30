@@ -98,6 +98,25 @@ jobs:
           files: TvController-msix.zip
           prerelease: true
 
+      # latest-exe / latest-msix 固定入口供直接下载；带版本的 Release 让列表里能看到每次构建
+      - name: Publish versioned Windows Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v1.1.${{ github.run_number }}-windows
+          name: 电视遥控 Windows v1.1.${{ github.run_number }}
+          body: |
+            自动构建的 Windows遥控器，包含两种安装包：
+
+            - `TvController.exe`：单文件自包含，双击即用，约 240 MB
+            - `TvController-msix.zip`：MSIX 依赖框架版，约 28 MB，解压后右键 Install.ps1 用 PowerShell 运行
+
+            功能：打开B站 / 关机待机 / 返回 / 主页 / 音量 / 静音
+          files: |
+            dist/TvController.exe
+            TvController-msix.zip
+          prerelease: true
+
       - name: Publish tagged Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v3

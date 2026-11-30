@@ -56,3 +56,18 @@ jobs:
             - 需与电视在同一局域网
           files: TvController.apk
           prerelease: true
+
+      # latest 固定入口供 App 检查更新；带版本的 Release 让列表里能看到每次构建
+      - name: Publish versioned Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v1.1.${{ github.run_number }}-android
+          name: 电视遥控 Android v1.1.${{ github.run_number }}
+          body: |
+            自动构建的 Android 遥控器 APK，versionCode ${{ github.run_number }}。
+
+            - 打开B站 / 关机待机 / 返回 / 主页 / 音量 / 静音
+            - 需与电视在同一局域网
+          files: TvController.apk
+          prerelease: true
