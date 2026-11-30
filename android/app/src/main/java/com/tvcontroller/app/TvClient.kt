@@ -85,9 +85,12 @@ class TvClient(private val log: (String) -> Unit) {
         writeLog("通道正常，启动哔哩哔哩 $BILIBILI")
         shell(kadb, "am start -n $BILIBILI/.ui.main.MainActivity")
         var entered = false
-        repeat(10) {
+        for (i in 0 until 10) {
             delay(300)
-            if (isForeground(shell(kadb, "dumpsys window"), BILIBILI)) entered = true
+            if (isForeground(shell(kadb, "dumpsys window"), BILIBILI)) {
+                entered = true
+                break
+            }
         }
         if (entered) "已进入哔哩哔哩" else "启动指令已发送，请查看电视屏幕"
     }
@@ -103,12 +106,24 @@ class TvClient(private val log: (String) -> Unit) {
         }
         writeLog("发送电源键，打开电源菜单")
         shell(kadb, "input keyevent 26")
-        var dialog = false
-        repeat(20) {
+        // 菜单默认高亮「熄屏」，一出现就立刻确认，让菜单一闪而过。
+        // 手机端每次 dumpsys 往返约 3 秒，命中后必须立即退出，不能跑满 20 次——
+        // 否则菜单 13 秒倒计时早就自己熄屏，App 还会晚几十秒才发出确认键。
+        var dialogShown = false
+        for (i in 0 until 20) {
             delay(200)
-            if (shell(kadb, "dumpsys window").contains("shutdowndialog")) dialog = true
+            val dump = shell(kadb, "dumpsys window")
+            // 电视可能已自己倒计时进了待机，直接算成功，不再发确认键
+            if (dump.contains("SoundBoxDefaultActivity")) {
+                writeLog("电视已自行进入小程序待机")
+                return@withKadb "电视已进入待机（网络保持在线）"
+            }
+            if (dump.contains("shutdowndialog")) {
+                dialogShown = true
+                break
+            }
         }
-        if (!dialog) return@withKadb "未能打开电源菜单，请查看电视屏幕"
+        if (!dialogShown) return@withKadb "未能打开电源菜单，请查看电视屏幕"
         writeLog("确认熄屏")
         shell(kadb, "input keyevent 66")
         repeat(20) {

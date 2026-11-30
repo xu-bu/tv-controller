@@ -1,7 +1,11 @@
 bin/
 obj/
 dist/
+dist-msix/
+dist-msix-bundle/
+AppPackages/
 publish-single/
+TvController-msix.zip
 .vs/
 *.user
 

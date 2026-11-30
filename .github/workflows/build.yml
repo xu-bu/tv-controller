@@ -17,7 +17,8 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Publish
+      # ---------- 单文件 exe（保留原有分发渠道） ----------
+      - name: Publish exe
         run: >
           dotnet publish -c Release -p:Platform=x64
           -p:EnableMsixTooling=true
@@ -27,23 +28,80 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: TvController
+          name: TvController-exe
           path: dist/TvController.exe
 
-      - name: Publish to latest-exe Release
+      - name: Publish exe to latest-exe Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: latest-exe
           name: Windows exe (latest)
           body: |
-            每次 push 自动构建的 Windows 遥控器 exe（单文件）。
+            每次 push 自动构建的 Windows 遥控器 exe（单文件自包含）。
 
             - 打开B站 / 关机待机 / 返回 / 主页 / 音量 / 静音
           files: dist/TvController.exe
           prerelease: true
 
-      - name: Publish to version Release
+      # ---------- MSIX（依赖框架，包体小） ----------
+      - name: Publish MSIX
+        run: dotnet publish -c Release -p:Platform=x64 -p:UseMsix=true -o dist-msix
+
+      - name: Assemble MSIX install bundle
+        shell: pwsh
+        run: |
+          $pkgDir = "AppPackages/TvController_1.0.0.0_x64_Test"
+          $bundle = "dist-msix-bundle"
+          New-Item -ItemType Directory -Force $bundle | Out-Null
+          New-Item -ItemType Directory -Force (Join-Path $bundle "Dependencies\x64") | Out-Null
+
+          Copy-Item (Join-Path $pkgDir "TvController_1.0.0.0_x64.msix") $bundle
+          Copy-Item "cert/TvController.cer" $bundle
+          Copy-Item "install/Install.ps1" $bundle
+          Copy-Item (Join-Path $pkgDir "Dependencies\x64\Microsoft.WindowsAppRuntime.2.msix") (Join-Path $bundle "Dependencies\x64")
+
+          $readme = @'
+          # 电视遥控 - MSIX 安装说明
+
+          1. 把本文件夹整个解压到一个固定位置（不要只单独运行 Install.ps1）
+          2. 右键 Install.ps1 -> 使用 PowerShell 运行
+          3. 弹出 UAC 时点「是」，脚本会自动：
+             - 信任签名证书
+             - 检查 .NET 10 Desktop Runtime（缺失时用 winget 安装）
+             - 安装 Windows App SDK Runtime
+             - 安装电视遥控
+          4. 完成后从开始菜单打开「电视遥控」
+
+          卸载：设置 -> 应用 -> 安装的应用 -> 电视遥控 -> 卸载
+          '@
+          $readme | Set-Content -Path (Join-Path $bundle "README.txt") -Encoding UTF8
+
+          Compress-Archive -Path (Join-Path $bundle "*") -DestinationPath "TvController-msix.zip" -Force
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TvController-msix
+          path: TvController-msix.zip
+
+      - name: Publish MSIX to latest-msix Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: latest-msix
+          name: Windows MSIX (latest)
+          body: |
+            每次 push 自动构建的 MSIX 安装包（依赖框架，包体约 28 MB）。
+
+            下载 TvController-msix.zip 并解压，右键 Install.ps1 -> 使用 PowerShell 运行。
+            脚本会自动信任证书、安装运行时依赖并安装应用。
+
+            - 打开B站 / 关机待机 / 返回 / 主页 / 音量 / 静音
+          files: TvController-msix.zip
+          prerelease: true
+
+      - name: Publish tagged Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v3
         with:
-          files: dist/TvController.exe
+          files: |
+            dist/TvController.exe
+            TvController-msix.zip

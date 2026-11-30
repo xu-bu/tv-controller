@@ -6,7 +6,8 @@ WinUI 3 桌面遥控器，控制 TCL 55G60E 电视（192.168.3.126）。当前�
 
 - WinUI 3 via `Microsoft.WindowsAppSDK` 2.7.0（开源 UI 仓库：microsoft/microsoft-ui-xaml）
 - .NET 10，TFM `net10.0-windows10.0.26100.0`
-- 非打包（`WindowsPackageType=None`）+ WindowsAppSDK 自包含（`WindowsAppSDKSelfContained=true`），无需安装 Windows App Runtime
+- 两种发布方式：默认未打包（便于 `dotnet run` 调试），`-p:UseMsix=true` 时产出单项目 MSIX
+- MSIX 为依赖框架模式（`WindowsAppSDKSelfContained=false`），包约 28 MB；清单自动注入 WindowsAppRuntime.2 / VCLibs 依赖
 - 单窗口，无 MVVM 框架，逻辑集中在 `TvPower.cs`
 
 ## 构建与运行
@@ -20,7 +21,7 @@ dotnet run -c Debug -p:Platform=x64
 
 `-p:Platform=x64` 必须带，否则 WinUI 目标会报平台不支持。首次 restore 约 9 分钟（下载 WinAppSDK 包），之后增量构建约 10 秒。
 
-发布单文件 exe（约 238 MB，内置 WinAppSDK 和 .NET 依赖）：
+发布单文件 exe（自包含，约 300 MB，启动需解压原生库）：
 
 ```powershell
 dotnet publish -c Release -p:Platform=x64 -p:EnableMsixTooling=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o "$env:TEMP\tvc-publish"
@@ -28,13 +29,29 @@ dotnet publish -c Release -p:Platform=x64 -p:EnableMsixTooling=true -p:PublishSi
 
 `EnableMsixTooling=true` 不能省，否则报 "PublishSingleFile requires EnableMsixTooling for embedded resources.pri"。
 
-注意：publish 输出目录**不要放在项目目录内**（如 `-o publish-single`）。项目默认项会把上一次的产物当内容打进新 bundle，exe 会逐次膨胀（238→476→715 MB）。csproj 里已用 `DefaultItemExcludes` 排除 `publish-single\**` 和 `dist\**` 兜底。
+发布 MSIX（依赖框架，约 28 MB）：
+
+```powershell
+dotnet publish -c Release -p:Platform=x64 -p:UseMsix=true -o "$env:TEMP\tvc-msix"
+```
+
+产物在 `AppPackages\TvController_1.0.0.0_x64_Test\`，包含：
+- `TvController_1.0.0.0_x64.msix`（已用 `cert\TvController.pfx` 签名）
+- `Dependencies\x64\Microsoft.WindowsAppRuntime.2.msix`（运行库依赖）
+- `Add-AppDevPackage.ps1` / `Install.ps1`（VS 自动生成）
+
+发布给他人时用 `install\Install.ps1` 一键安装（信任证书 + 装运行库 + 装应用），随 GitHub Release 的 `TvController-msix.zip` 一起分发。
+
+证书：自签名 `CN=TvController Publisher`，有效期 10 年，密码 `tvcontroller-msix` 写在 csproj 的 MSIX 属性组里。重建证书运行 `cert\create-cert.ps1`，需同步更新 csproj 里的 `PackageCertificateThumbprint`。自签名证书必须让对方信任后才能安装——这是免费分发的固有限制。
+
+注意：publish 输出目录**不要放在项目目录内**（如 `-o publish-single`）。项目默认项会把上一次的产物当内容打进新 bundle，exe 会逐次膨胀。csproj 里已用 `DefaultItemExcludes` 排除 `publish-single\**`、`dist\**`、`dist-msix\**`、`AppPackages\**` 兜底。
 
 产物放在 `dist\TvController.exe`，桌面快捷方式「电视遥控.lnk」指向它。改动代码后重新发布并把 exe 复制过去即可。首次启动会解压原生库到临时目录，比后续启动慢几秒。
 
 ## 图标
 
-- `Assets\app.ico`（多尺寸 16–256，PNG 帧）。由 `Assets\make-icon.ps1` 生成，改设计后重跑即可。
+- `Assets\app.ico`（多尺寸 16–256，PNG 帧）。由 `Assets\make-icon.ps1` 生成，改设计后重跑即可。绘图函数抽在 `Assets\make-icon-functions.ps1`，供两个脚本共用。
+- MSIX 磁贴图标：`Assets\StoreLogo.png` / `Square44x44Logo.png` / `Square150x150Logo.png` / `Wide310x150Logo.png` / `SplashScreen.png`，由 `Assets\make-msix-assets.ps1` 生成。
 - exe 图标：csproj 的 `ApplicationIcon`。
 - 标题栏图标：运行时把 EmbeddedResource 里的 ico 解压到 `%LOCALAPPDATA%\TvController\app.ico`，再 `AppWindow.SetIcon`。
 

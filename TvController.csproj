@@ -6,18 +6,40 @@
     <RootNamespace>TvController</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <DefaultItemExcludes>$(DefaultItemExcludes);publish-single\**;dist\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);publish-single\**;dist\**;dist-msix\**;AppPackages\**;Assets\make-*.ps1;Assets\icon-preview.png</DefaultItemExcludes>
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
-    <WindowsPackageType>None</WindowsPackageType>
-    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <!-- 默认未打包，便于 dotnet run 调试。发布 MSIX 时传 -p:UseMsix=true -->
+  <PropertyGroup Condition="'$(UseMsix)' != 'true'">
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(UseMsix)' == 'true'">
+    <WindowsPackageType>MSIX</WindowsPackageType>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <AppxBundle>Never</AppxBundle>
+    <PackageCertificateKeyFile>$(MSBuildProjectDirectory)\cert\TvController.pfx</PackageCertificateKeyFile>
+    <PackageCertificatePassword>tvcontroller-msix</PackageCertificatePassword>
+    <PackageCertificateThumbprint>C3C3F699534710F52948FF6DB417D2A24A197E22</PackageCertificateThumbprint>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(UseMsix)' == 'true'">
+    <None Include="Package.appxmanifest" />
+    <None Include="Assets\StoreLogo.png;Assets\Square44x44Logo.png;Assets\Square150x150Logo.png;Assets\Wide310x150Logo.png;Assets\SplashScreen.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <ItemGroup>
