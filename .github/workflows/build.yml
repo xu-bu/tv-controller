@@ -44,6 +44,14 @@ jobs:
           prerelease: true
 
       # ---------- MSIX（依赖框架，包体小） ----------
+      # csproj 指定了 PackageCertificateThumbprint，MSBuild 会从证书存储按指纹找证书。
+      # CI runner 是干净环境，需先导入 pfx，否则签名被跳过（APPX0102/0107），产出的 msix 装不上。
+      - name: Import MSIX signing certificate
+        shell: pwsh
+        run: |
+          $password = ConvertTo-SecureString -String "tvcontroller-msix" -Force -AsPlainText
+          Import-PfxCertificate -FilePath "cert/TvController.pfx" -CertStoreLocation "Cert:\CurrentUser\My" -Password $password | Out-Null
+
       - name: Publish MSIX
         run: dotnet publish -c Release -p:Platform=x64 -p:UseMsix=true -o dist-msix
 
