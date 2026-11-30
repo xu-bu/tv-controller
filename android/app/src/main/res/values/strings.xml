@@ -12,4 +12,5 @@
     <string name="btn_volume_up">音量 +</string>
     <string name="ready">就绪</string>
     <string name="log_title">操作日志</string>
+    <string name="btn_check_update">检查更新</string>
 </resources>

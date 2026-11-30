@@ -48,6 +48,25 @@ dotnet publish -c Release -p:Platform=x64 -p:UseMsix=true -o "$env:TEMP\tvc-msix
 
 产物放在 `dist\TvController.exe`，桌面快捷方式「电视遥控.lnk」指向它。改动代码后重新发布并把 exe 复制过去即可。首次启动会解压原生库到临时目录，比后续启动慢几秒。
 
+## Android 版
+
+`android/` 下是 Kotlin 手机遥控器，用 kadb 直连电视，功能与桌面版对齐。CI（`.github/workflows/android.yml`）每次 push 构建 release APK 发到固定 `latest` Release（prerelease），文件名 `TvController.apk`。
+
+本地编译验证（不要本地 assemble release APK，产物一律由 CI 出）：
+
+```powershell
+& "D:\code\tv-controller\android\gradlew.bat" -p "D:\code\tv-controller\android" :app:compileDebugKotlin --no-daemon
+```
+
+- 工具链：Gradle 9.9.2 / AGP 9.5.0 / Kotlin 2.4.21 / compileSdk 37；`gradle.properties` 里 `android.builtInKotlin=false`、`android.newDsl=false` 是 AGP 9 的临时 opt-out。
+- 版本号：CI 用 `-PversionCodeOverride=$run_number -PversionNameOverride=1.1.$run_number` 注入，`build.gradle.kts` 读这两个属性；本地默认 2 / 1.1。`run_number` 单调递增，保证更新检测能判断新旧。
+
+### 更新检测（参考 bdFun）
+
+- `UpdateChecker.kt`：冷启动读 GitHub `releases/tags/latest`，从 body 的 `VERSION_CODE=` / `VERSION_NAME=` 标记解析版本，与本地 `versionCode` 比较；24 小时节流，仅成功才写 `last_check`，DEBUG 包不自动检查（手动按钮仍可用）。下载 URL 白名单限定本仓库 `releases/download/latest/*.apk`。
+- `MainActivity.kt`：冷启动自动检查 + 状态栏「检查更新」按钮手动检查（强制，忽略节流）。发现新版本弹原生 `AlertDialog`（稍后 / 下载更新），下载交给系统 `DownloadManager`，完成后点通知安装。
+- CI 必须在 Release body 写 `VERSION_CODE=` 和 `VERSION_NAME=` 两行，客户端依赖这两个标记判断版本，改动时需同步。
+
 ## 图标
 
 - `Assets\app.ico`（多尺寸 16–256，PNG 帧）。由 `Assets\make-icon.ps1` 生成，改设计后重跑即可。绘图函数抽在 `Assets\make-icon-functions.ps1`，供两个脚本共用。

@@ -11,8 +11,9 @@ android {
         applicationId = "com.tvcontroller.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.1"
+        // CI 用 github.run_number 注入单调递增版本号，本地构建保留默认值
+        versionCode = (providers.gradleProperty("versionCodeOverride").orNull?.toIntOrNull() ?: 2)
+        versionName = providers.gradleProperty("versionNameOverride").orNull ?: "1.1"
     }
 
     signingConfigs {

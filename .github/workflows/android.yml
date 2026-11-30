@@ -26,9 +26,12 @@ jobs:
 
       - name: Build release APK
         working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.1.${{ github.run_number }}
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease -PversionCodeOverride=$VERSION_CODE -PversionNameOverride=$VERSION_NAME --no-daemon
 
       - name: Rename APK
         run: cp android/app/build/outputs/apk/release/app-release.apk TvController.apk
@@ -45,6 +48,9 @@ jobs:
           name: Android APK (latest)
           body: |
             每次 push 自动构建的 Android 遥控器 APK。
+
+            VERSION_CODE=${{ github.run_number }}
+            VERSION_NAME=1.1.${{ github.run_number }}
 
             - 打开B站 / 关机待机 / 返回 / 主页 / 音量 / 静音
             - 需与电视在同一局域网
