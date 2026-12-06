@@ -36,6 +36,22 @@ jobs:
       - name: Rename APK
         run: cp android/app/build/outputs/apk/release/app-release.apk TvController.apk
 
+      # 客户端从 Release 附件读这个 JSON 判断版本。不用 api.github.com：
+      # 未认证请求只有 60 次/小时，手机走共享代理出口很容易 403 限流。
+      - name: Write update metadata
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.1.${{ github.run_number }}
+        run: |
+          cat > update.json <<EOF
+          {
+            "versionCode": $VERSION_CODE,
+            "versionName": "$VERSION_NAME",
+            "notes": "- 打开B站 / 关机待机 / 返回 / 主页 / 音量 / 静音\n- 需与电视在同一局域网"
+          }
+          EOF
+          cat update.json
+
       - uses: actions/upload-artifact@v7
         with:
           name: TvController-apk
@@ -54,7 +70,9 @@ jobs:
 
             - 打开B站 / 关机待机 / 返回 / 主页 / 音量 / 静音
             - 需与电视在同一局域网
-          files: TvController.apk
+          files: |
+            TvController.apk
+            update.json
           prerelease: true
 
       # latest 固定入口供 App 检查更新；带版本的 Release 让列表里能看到每次构建

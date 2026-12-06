@@ -63,9 +63,10 @@ dotnet publish -c Release -p:Platform=x64 -p:UseMsix=true -o "$env:TEMP\tvc-msix
 
 ### 更新检测（参考 bdFun）
 
-- `UpdateChecker.kt`：冷启动读 GitHub `releases/tags/latest`，从 body 的 `VERSION_CODE=` / `VERSION_NAME=` 标记解析版本，与本地 `versionCode` 比较；24 小时节流，仅成功才写 `last_check`，DEBUG 包不自动检查（手动按钮仍可用）。下载 URL 白名单限定本仓库 `releases/download/latest/*.apk`。
+- `UpdateChecker.kt`：冷启动读 latest Release 附件 `update.json`（CDN 路径 `releases/download/latest/update.json?t=<时间戳>`，绕开缓存），解析 `versionCode` / `versionName` 与本地比较；24 小时节流，仅成功才写 `last_check`，DEBUG 包不自动检查（手动按钮仍可用）。下载 URL 白名单限定本仓库 `releases/download/latest/TvController.apk`。
+- **不要用 api.github.com 检查更新**：未认证请求限流 60 次/小时，手机走共享代理出口极易 403（`X-RateLimit-Remaining: 0`）。Release 附件走 CDN 不限流。CI 在 `android.yml` 里生成 `update.json` 并随 APK 一起发布到 `latest` Release，改版本号逻辑时两边要同步。
 - `MainActivity.kt`：冷启动自动检查 + 状态栏「检查更新」按钮手动检查（强制，忽略节流）。发现新版本弹原生 `AlertDialog`（稍后 / 下载更新），下载交给系统 `DownloadManager`，完成后点通知安装。
-- CI 必须在 Release body 写 `VERSION_CODE=` 和 `VERSION_NAME=` 两行，客户端依赖这两个标记判断版本，改动时需同步。
+- CI 必须在 `latest` Release 附带 `update.json`，内含 `versionCode` / `versionName` / `notes`，客户端依赖它判断版本；Release body 里的 `VERSION_CODE=` / `VERSION_NAME=` 仅作人可读记录，改动时需同步。
 - 发布渠道：固定 tag `latest`（APK）/ `latest-exe` / `latest-msix` 原地覆盖供直接下载和更新检测；每次 push 另发带版本的 Release（`v1.1.<run>-android` / `-windows`），让列表能看出新版本。两个 workflow 的 `run_number` 独立计数，版本号不同是正常的。
 - CI 构建 MSIX 前必须执行 `Import-PfxCertificate` 把 `cert/TvController.pfx` 导入 `Cert:\CurrentUser\My`。csproj 指定了 `PackageCertificateThumbprint`，MSBuild 按指纹从证书存储找证书；CI runner 是干净环境，不导入就会静默产出未签名包（警告 APPX0102/0105/0107，构建仍"成功"但装不上）。本机因证书已导入所以验证不出这个问题。
 

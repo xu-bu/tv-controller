@@ -10,13 +10,15 @@ import java.net.URL
 
 data class UpdateInfo(val versionCode: Int, val versionName: String, val apkUrl: String, val notes: String)
 
-/** 读 GitHub latest Release 的 body 版本标记，与本地 versionCode 比较。失败不写检查时间，下次启动可重试。 */
+/**
+ * 读 latest Release 附件里的 update.json 判断版本。
+ * 不用 api.github.com：未认证请求限流 60 次/小时，手机走共享代理出口极易 403。
+ * Release 附件走 CDN，不受 API 限流；加时间戳绕开缓存。
+ */
 object UpdateChecker {
-    private const val API_URL = "https://api.github.com/repos/xu-bu/tv-controller/releases/tags/latest"
+    private const val METADATA_URL = "https://github.com/xu-bu/tv-controller/releases/download/latest/update.json"
     private const val DOWNLOAD_PREFIX = "https://github.com/xu-bu/tv-controller/releases/download/latest/"
     private const val APK_NAME = "TvController.apk"
-    private val CODE_REGEX = Regex("""VERSION_CODE=(\d+)""")
-    private val NAME_REGEX = Regex("""VERSION_NAME=([\d.]+)""")
     private const val CHECK_INTERVAL_MS = 86_400_000L
     private const val PREFS_NAME = "app_updates"
     private const val KEY_LAST_CHECK = "last_check"
@@ -32,43 +34,37 @@ object UpdateChecker {
             return@withContext null
         }
 
-        val json = fetchLatestRelease()
+        val release = JSONObject(fetchUpdateMetadata())
+        val code = release.optInt("versionCode", 0)
+        val versionName = release.optString("versionName")
+        if (code <= 0 || versionName.isBlank()) return@withContext null
+
+        // 只有成功取到元数据才写检查时间，失败下次启动可重试
         prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
 
-        val release = JSONObject(json)
-        val body = release.optString("body")
-        val code = CODE_REGEX.find(body)?.groupValues?.get(1)?.toIntOrNull() ?: return@withContext null
-        val versionName = NAME_REGEX.find(body)?.groupValues?.get(1) ?: return@withContext null
         @Suppress("DEPRECATION")
         val currentCode = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt()
         if (code <= currentCode) return@withContext null
 
-        val assets = release.getJSONArray("assets")
-        for (i in 0 until assets.length()) {
-            val asset = assets.getJSONObject(i)
-            if (asset.optString("name") != APK_NAME) continue
-            val url = asset.optString("browser_download_url")
-            if (!isReleaseDownloadUrl(url)) continue
-            return@withContext UpdateInfo(code, versionName, url, body)
-        }
-        null
+        val apkUrl = DOWNLOAD_PREFIX + APK_NAME
+        UpdateInfo(code, versionName, apkUrl, release.optString("notes"))
     }
 
-    /** 只放行本仓库 latest 发布的 APK，防止解析到被篡改的下载地址。 */
+    /** 只放行本仓库 latest 发布的 APK，防止下载地址被篡改。 */
     fun isReleaseDownloadUrl(url: String): Boolean =
-        url.startsWith(DOWNLOAD_PREFIX, ignoreCase = true) && url.endsWith(".apk", ignoreCase = true)
+        url.equals(DOWNLOAD_PREFIX + APK_NAME, ignoreCase = true)
 
-    private fun fetchLatestRelease(): String {
-        val connection = URL(API_URL).openConnection() as HttpURLConnection
+    private fun fetchUpdateMetadata(): String {
+        // 时间戳绕开 CDN 缓存，确保拿到刚发布的最新版本信息
+        val url = "$METADATA_URL?t=${System.currentTimeMillis()}"
+        val connection = URL(url).openConnection() as HttpURLConnection
         connection.requestMethod = "GET"
         connection.connectTimeout = 10_000
         connection.readTimeout = 15_000
-        connection.setRequestProperty("Accept", "application/vnd.github+json")
         connection.setRequestProperty("User-Agent", "tv-controller-android")
-        connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
         try {
             val code = connection.responseCode
-            check(code == HttpURLConnection.HTTP_OK) { "GitHub HTTP $code" }
+            check(code == HttpURLConnection.HTTP_OK) { "更新信息 HTTP $code" }
             return connection.inputStream.use { it.bufferedReader().readText() }
         } finally {
             connection.disconnect()
