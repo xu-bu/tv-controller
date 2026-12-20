@@ -8,7 +8,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class UpdateInfo(val versionCode: Int, val versionName: String, val apkUrl: String, val notes: String)
+data class UpdateInfo(val versionCode: Int, val versionName: String, val releaseUrl: String, val notes: String)
 
 /**
  * 读 latest Release 附件里的 update.json 判断版本。
@@ -17,8 +17,7 @@ data class UpdateInfo(val versionCode: Int, val versionName: String, val apkUrl:
  */
 object UpdateChecker {
     private const val METADATA_URL = "https://github.com/xu-bu/tv-controller/releases/download/latest/update.json"
-    private const val DOWNLOAD_PREFIX = "https://github.com/xu-bu/tv-controller/releases/download/latest/"
-    private const val APK_NAME = "TvController.apk"
+    private const val RELEASE_URL = "https://github.com/xu-bu/tv-controller/releases/latest"
     private const val CHECK_INTERVAL_MS = 86_400_000L
     private const val PREFS_NAME = "app_updates"
     private const val KEY_LAST_CHECK = "last_check"
@@ -46,13 +45,8 @@ object UpdateChecker {
         val currentCode = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt()
         if (code <= currentCode) return@withContext null
 
-        val apkUrl = DOWNLOAD_PREFIX + APK_NAME
-        UpdateInfo(code, versionName, apkUrl, release.optString("notes"))
+        UpdateInfo(code, versionName, RELEASE_URL, release.optString("notes"))
     }
-
-    /** 只放行本仓库 latest 发布的 APK，防止下载地址被篡改。 */
-    fun isReleaseDownloadUrl(url: String): Boolean =
-        url.equals(DOWNLOAD_PREFIX + APK_NAME, ignoreCase = true)
 
     private fun fetchUpdateMetadata(): String {
         // 时间戳绕开 CDN 缓存，确保拿到刚发布的最新版本信息

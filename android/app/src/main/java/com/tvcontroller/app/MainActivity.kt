@@ -1,10 +1,9 @@
 package com.tvcontroller.app
 
 import android.app.AlertDialog
-import android.app.DownloadManager
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.os.Environment
 import android.view.View
 import android.widget.Button
 import android.widget.ProgressBar
@@ -78,33 +77,18 @@ class MainActivity : AppCompatActivity() {
             .take(300)
         AlertDialog.Builder(this)
             .setTitle("发现新版本 ${update.versionName}")
-            .setMessage(if (notes.isBlank()) "有新版本可下载，是否现在更新？" else "$notes\n\n有新版本可下载，是否现在更新？")
+            .setMessage(if (notes.isBlank()) "有新版本，是否前往 GitHub 下载？" else "$notes\n\n有新版本，是否前往 GitHub 下载？")
             .setNegativeButton("稍后", null)
-            .setPositiveButton("下载更新") { _, _ -> downloadUpdate(update) }
+            .setPositiveButton("前往下载") { _, _ -> openReleasePage(update) }
             .show()
     }
 
-    private fun downloadUpdate(update: UpdateInfo) {
-        if (!UpdateChecker.isReleaseDownloadUrl(update.apkUrl)) {
-            statusText.text = "下载地址不合法，已取消"
-            return
-        }
+    private fun openReleasePage(update: UpdateInfo) {
         try {
-            val manager = getSystemService(DownloadManager::class.java)
-            val id = manager.enqueue(
-                DownloadManager.Request(Uri.parse(update.apkUrl))
-                    .setTitle("电视遥控 ${update.versionName}")
-                    .setMimeType("application/vnd.android.package-archive")
-                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationInExternalPublicDir(
-                        Environment.DIRECTORY_DOWNLOADS,
-                        "TvController-${update.versionName}.apk"
-                    )
-            )
-            statusText.text = "已开始下载，完成后点击通知安装"
-            appendLog("更新下载任务 $id：${update.versionName}")
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
+            appendLog("打开 GitHub Release：${update.releaseUrl}")
         } catch (e: Exception) {
-            statusText.text = "下载启动失败：${e.message}"
+            statusText.text = "无法打开浏览器：${e.message}"
         }
     }
 
