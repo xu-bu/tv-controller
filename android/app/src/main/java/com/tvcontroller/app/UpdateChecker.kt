@@ -41,11 +41,15 @@ object UpdateChecker {
         // 只有成功取到元数据才写检查时间，失败下次启动可重试
         prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
 
-        @Suppress("DEPRECATION")
-        val currentCode = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt()
+        val currentCode = currentVersionCode(context)
         if (code <= currentCode) return@withContext null
 
         UpdateInfo(code, versionName, RELEASE_URL, release.optString("notes"))
+    }
+
+    fun currentVersionCode(context: Context): Int {
+        @Suppress("DEPRECATION")
+        return context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt()
     }
 
     private fun fetchUpdateMetadata(): String {

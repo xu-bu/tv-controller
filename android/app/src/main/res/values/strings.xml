@@ -12,5 +12,10 @@
     <string name="btn_volume_up">音量 +</string>
     <string name="ready">就绪</string>
     <string name="log_title">操作日志</string>
-    <string name="btn_check_update">检查更新</string>
+    <string name="btn_settings">设置</string>
+    <string name="settings_title">设置</string>
+    <string name="settings_version_title">当前版本</string>
+    <string name="settings_version_placeholder">versionName (versionCode)</string>
+    <string name="btn_check_update">检测更新</string>
+    <string name="settings_check_hint">点击检测是否有新版本</string>
 </resources>

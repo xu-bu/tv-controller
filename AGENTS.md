@@ -65,7 +65,10 @@ dotnet publish -c Release -p:Platform=x64 -p:UseMsix=true -o "$env:TEMP\tvc-msix
 
 - `UpdateChecker.kt`：冷启动读 latest Release 附件 `update.json`（CDN 路径 `releases/download/latest/update.json?t=<时间戳>`，绕开缓存），解析 `versionCode` / `versionName` 与本地比较；24 小时节流，仅成功才写 `last_check`，DEBUG 包不自动检查（手动按钮仍可用）。`UpdateInfo.releaseUrl` 固定为本仓库 `releases/latest`，不在 App 内下载。
 - **不要用 api.github.com 检查更新**：未认证请求限流 60 次/小时，手机走共享代理出口极易 403（`X-RateLimit-Remaining: 0`）。Release 附件走 CDN 不限流。CI 在 `android.yml` 里生成 `update.json` 并随 APK 一起发布到 `latest` Release，改版本号逻辑时两边要同步。
-- `MainActivity.kt`：冷启动自动检查 + 状态栏「检查更新」按钮手动检查（强制，忽略节流）。发现新版本弹原生 `AlertDialog`（稍后 / 前往下载），点「前往下载」用 `ACTION_VIEW` 打开浏览器到 GitHub `releases/latest`，由用户在网页上下载安装（不用 App 内 `DownloadManager`）。
+- `MainActivity.kt`：冷启动自动检查（force=false）。发现新版本弹窗；主界面不再放检查更新按钮。
+- `SettingsActivity.kt`：主界面标题栏「设置」按钮进入；显示 `versionName (versionCode)`（从 PackageManager 读），「检测更新」按钮强制检查（force=true，忽略节流），结果在页面内显示。
+- `UpdatePrompt.kt`：共用弹窗逻辑（稍后 / 前往下载），点「前往下载」用 `ACTION_VIEW` 打开浏览器到 GitHub `releases/latest`，由用户在网页上下载安装（不用 App 内 `DownloadManager`）。MainActivity 与 SettingsActivity 都调它。
+- 布局适配阔折叠/平板：`activity_main.xml` 和 `activity_settings.xml` 外层用 `gravity=center_horizontal` + 内层 `maxWidth=600dp`，窄屏占满、宽屏居中，避免按钮被拉伸到整屏宽。改布局时保留这个约束。
 - CI 必须在 `latest` Release 附带 `update.json`，内含 `versionCode` / `versionName` / `notes`，客户端依赖它判断版本；Release body 里的 `VERSION_CODE=` / `VERSION_NAME=` 仅作人可读记录，改动时需同步。
 - 发布渠道：固定 tag `latest`（APK）/ `latest-exe` / `latest-msix` 原地覆盖供直接下载和更新检测；每次 push 另发带版本的 Release（`v1.1.<run>-android` / `-windows`），让列表能看出新版本。两个 workflow 的 `run_number` 独立计数，版本号不同是正常的。
 - CI 构建 MSIX 前必须执行 `Import-PfxCertificate` 把 `cert/TvController.pfx` 导入 `Cert:\CurrentUser\My`。csproj 指定了 `PackageCertificateThumbprint`，MSBuild 按指纹从证书存储找证书；CI runner 是干净环境，不导入就会静默产出未签名包（警告 APPX0102/0105/0107，构建仍"成功"但装不上）。本机因证书已导入所以验证不出这个问题。
