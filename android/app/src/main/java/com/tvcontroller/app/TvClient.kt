@@ -62,8 +62,11 @@ class TvClient(private val log: (String) -> Unit) {
         detail.contains("Auth", true) || detail.contains("Unauthorized", true) ||
             detail.contains("authentication", true) ->
             "电视拒绝了连接（ADB 未授权）。请在电视开发者选项里重新确认调试授权，或重启电视后重试。原始错误：$detail"
+        // refused = 主机活着但端口没监听，典型是 adbd 开关被关；不是网络问题，别提示 AP 隔离。
+        detail.contains("refused", true) ->
+            "电视有网络响应但 ADB 端口未开启（主动拒绝）。请在电视「设置 → 开发者选项」里重新打开 ADB/USB 调试开关，再试一次。原始错误：$detail"
         detail.contains("Timeout", true) || detail.contains("closed", true) ||
-            detail.contains("refused", true) || detail.contains("unreachable", true) ->
+            detail.contains("unreachable", true) ->
             "连不上电视：$detail。确认手机和电视在同一 WiFi；若路由器开了「AP 隔离/无线隔离」，WiFi 设备之间会无法互访。"
         else -> "连接失败：$detail"
     }

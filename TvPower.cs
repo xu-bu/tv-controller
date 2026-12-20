@@ -20,13 +20,7 @@ public sealed class TvPower
 
     public async Task<string> WakeAsync()
     {
-        Log("连接 " + Device);
-        await Run($"connect {Device}", 8000);
-
-        if (!await IsOnlineAsync())
-        {
-            throw new InvalidOperationException("无法连接电视。电视可能处于深度待机或已关机，需要用红外遥控器开机。");
-        }
+        await EnsureOnlineAsync("唤醒");
 
         var window = await WindowDumpAsync();
         if (!window.Contains(StandbyMarker))
@@ -63,13 +57,7 @@ public sealed class TvPower
 
     public async Task<string> SleepAsync()
     {
-        Log("连接 " + Device);
-        await Run($"connect {Device}", 8000);
-
-        if (!await IsOnlineAsync())
-        {
-            throw new InvalidOperationException("无法连接电视，无法执行待机。");
-        }
+        await EnsureOnlineAsync("执行待机");
 
         var window = await WindowDumpAsync();
         if (window.Contains(StandbyMarker))
@@ -193,17 +181,41 @@ public sealed class TvPower
 
     private async Task<string> SendNavigationKeyAsync(int keyCode, string name)
     {
-        Log("连接 " + Device);
-        await Run($"connect {Device}", 8000);
-
-        if (!await IsOnlineAsync())
-        {
-            throw new InvalidOperationException("无法连接电视，无法发送" + name + "。");
-        }
+        await EnsureOnlineAsync("发送" + name);
 
         Log("发送" + name);
         await Run($"-s {Device} shell input keyevent {keyCode}", 5000);
         return name + "已发送";
+    }
+
+    private async Task EnsureOnlineAsync(string action)
+    {
+        Log("连接 " + Device);
+        var connectOutput = await Run($"connect {Device}", 8000);
+
+        if (await IsOnlineAsync())
+        {
+            return;
+        }
+
+        throw new InvalidOperationException("无法连接电视，无法" + action + "。" + DescribeConnectFailure(connectOutput));
+    }
+
+    // 电视开机但 adbd 被关时，TCP 会直接回 10061（积极拒绝）；深度待机/断电则是超时或无路由。
+    // 两者处理方式完全不同，提示必须区分，否则会误导用户拿红外去按一台其实开着的电视。
+    private static string DescribeConnectFailure(string output)
+    {
+        if (output.Contains("10061") || output.Contains("refused", StringComparison.OrdinalIgnoreCase))
+        {
+            return "电视有网络响应但 ADB 端口未开启（主动拒绝）。请在电视「设置 → 开发者选项」里重新打开 ADB/USB 调试开关，再试一次。";
+        }
+
+        if (output.Contains("unauthorized", StringComparison.OrdinalIgnoreCase))
+        {
+            return "电视拒绝了连接（ADB 未授权）。请在电视上确认调试授权弹窗。";
+        }
+
+        return "电视无网络响应，可能已关机或处于深度待机，需要用红外遥控器开机。";
     }
 
     private async Task<bool> IsOnlineAsync()
