@@ -1,11 +1,14 @@
 package com.tvcontroller.app
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
@@ -13,45 +16,71 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
+    companion object {
+        private const val KEY_LOG = "log"
+    }
+
     private lateinit var client: TvClient
     private lateinit var statusText: TextView
     private lateinit var logText: TextView
+    private lateinit var logScroll: ScrollView
     private lateinit var busyRing: ProgressBar
     private lateinit var buttons: List<Button>
     private var job: Job? = null
     private val logBuilder = StringBuilder()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        savedInstanceState?.getString(KEY_LOG)?.let { logBuilder.append(it) }
+        client = TvClient { appendLog(it) }
+        bindContent()
+        if (savedInstanceState == null) checkUpdateOnLaunch()
+    }
+
+    // 折叠/展开、旋转由 manifest 的 configChanges 交给这里：重新加载布局（按新宽度选 layout-w720dp），
+    // 但不重建 Activity，执行中的操作和日志都保留。
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val status = statusText.text
+        bindContent()
+        statusText.text = status
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_LOG, logBuilder.toString())
+    }
+
+    private fun bindContent() {
         setContentView(R.layout.activity_main)
+
+        findViewById<View>(R.id.root).padForSystemBars(resources.getDimensionPixelSize(R.dimen.page_padding))
 
         statusText = findViewById(R.id.statusText)
         logText = findViewById(R.id.logText)
+        logScroll = findViewById(R.id.logScroll)
         busyRing = findViewById(R.id.busyRing)
+
+        fun bind(id: Int, action: suspend () -> String): Button =
+            findViewById<Button>(id).apply { setOnClickListener { run(action) } }
         buttons = listOf(
-            findViewById(R.id.btnOpenBili),
-            findViewById(R.id.btnSleep),
-            findViewById(R.id.btnBack),
-            findViewById(R.id.btnHome),
-            findViewById(R.id.btnVolumeDown),
-            findViewById(R.id.btnMute),
-            findViewById(R.id.btnVolumeUp),
+            bind(R.id.btnOpenBili) { client.openBilibili(this) },
+            bind(R.id.btnSleep) { client.sleep(this) },
+            bind(R.id.btnBack) { client.back(this) },
+            bind(R.id.btnHome) { client.home(this) },
+            bind(R.id.btnVolumeDown) { client.volumeDown(this) },
+            bind(R.id.btnMute) { client.mute(this) },
+            bind(R.id.btnVolumeUp) { client.volumeUp(this) },
         )
 
-        client = TvClient { appendLog(it) }
-
-        findViewById<Button>(R.id.btnOpenBili).setOnClickListener { run { client.openBilibili(this) } }
-        findViewById<Button>(R.id.btnSleep).setOnClickListener { run { client.sleep(this) } }
-        findViewById<Button>(R.id.btnBack).setOnClickListener { run { client.back(this) } }
-        findViewById<Button>(R.id.btnHome).setOnClickListener { run { client.home(this) } }
-        findViewById<Button>(R.id.btnVolumeDown).setOnClickListener { run { client.volumeDown(this) } }
-        findViewById<Button>(R.id.btnMute).setOnClickListener { run { client.mute(this) } }
-        findViewById<Button>(R.id.btnVolumeUp).setOnClickListener { run { client.volumeUp(this) } }
         findViewById<Button>(R.id.btnSettings).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
-        if (savedInstanceState == null) checkUpdateOnLaunch()
+        logText.text = logBuilder.toString()
+        scrollLogToEnd()
+        setBusy(job?.isActive == true, null)
     }
 
     private fun checkUpdateOnLaunch() {
@@ -88,8 +117,15 @@ class MainActivity : AppCompatActivity() {
         status?.let { statusText.text = it }
     }
 
-    private fun appendLog(line: String) {
+    // TvClient 会在 IO 线程写日志，必须切回主线程再碰 View。
+    private fun appendLog(line: String) = runOnUiThread {
         logBuilder.append(line).append('\n')
         logText.text = logBuilder.toString()
+        scrollLogToEnd()
+    }
+
+    // 不用 fullScroll：它会把焦点移到可选中的日志 TextView 上。
+    private fun scrollLogToEnd() {
+        logScroll.post { logScroll.scrollTo(0, logText.height) }
     }
 }

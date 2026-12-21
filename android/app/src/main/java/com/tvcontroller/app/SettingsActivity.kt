@@ -1,8 +1,10 @@
 package com.tvcontroller.app
 
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 import android.widget.TextView
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -13,11 +15,11 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var btnCheckUpdate: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
-
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        title = getString(R.string.settings_title)
+        // 无 ActionBar（它在强制全面屏下会盖住内容），返回走系统返回手势/键。
+        findViewById<View>(R.id.settingsRoot).padForSystemBars(0)
 
         versionText = findViewById(R.id.versionText)
         updateStatusText = findViewById(R.id.updateStatusText)
@@ -49,10 +51,5 @@ class SettingsActivity : AppCompatActivity() {
                 btnCheckUpdate.isEnabled = true
             }
         }
-    }
-
-    override fun onSupportNavigateUp(): Boolean {
-        finish()
-        return true
     }
 }

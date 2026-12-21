@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 默认按矮屏（折叠屏外屏、横屏手机）取值，高屏见 values-h560dp。 -->
+    <dimen name="main_button_height">72dp</dimen>
+    <dimen name="small_button_height">48dp</dimen>
+    <dimen name="section_gap">16dp</dimen>
+    <dimen name="page_padding">24dp</dimen>
+    <dimen name="controls_pane_width">400dp</dimen>
+</resources>

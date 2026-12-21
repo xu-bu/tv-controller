@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 宽屏（阔折叠内屏横握、平板、手机横屏）：左按钮，右日志，避免按钮被拉得过宽、日志被挤没。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:baselineAligned="false"
+    android:orientation="horizontal">
+
+    <include
+        layout="@layout/panel_controls"
+        android:layout_width="@dimen/controls_pane_width"
+        android:layout_height="match_parent" />
+
+    <include
+        layout="@layout/panel_log"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="24dp"
+        android:layout_weight="1" />
+</LinearLayout>

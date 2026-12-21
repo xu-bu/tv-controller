@@ -68,7 +68,10 @@ dotnet publish -c Release -p:Platform=x64 -p:UseMsix=true -o "$env:TEMP\tvc-msix
 - `MainActivity.kt`：冷启动自动检查（force=false）。发现新版本弹窗；主界面不再放检查更新按钮。
 - `SettingsActivity.kt`：主界面标题栏「设置」按钮进入；显示 `versionName (versionCode)`（从 PackageManager 读），「检测更新」按钮强制检查（force=true，忽略节流），结果在页面内显示。
 - `UpdatePrompt.kt`：共用弹窗逻辑（稍后 / 前往下载），点「前往下载」用 `ACTION_VIEW` 打开浏览器到 GitHub `releases/latest`，由用户在网页上下载安装（不用 App 内 `DownloadManager`）。MainActivity 与 SettingsActivity 都调它。
-- 布局适配阔折叠/平板：`activity_main.xml` 和 `activity_settings.xml` 外层用 `gravity=center_horizontal` + 内层 `maxWidth=600dp`，窄屏占满、宽屏居中，避免按钮被拉伸到整屏宽。改布局时保留这个约束。
+- 布局适配阔折叠/平板（主界面）：`layout/activity_main.xml` 窄屏上按钮下日志；`layout-w720dp/activity_main.xml` 宽屏左按钮右日志。两者共用 `panel_controls.xml` / `panel_log.xml`，按钮和日志只改这两个文件。按钮高度在 `values/dimens.xml`（矮屏，如外屏、横屏）与 `values-h560dp/dimens.xml` 两套。
+- `LinearLayout` 不支持 `android:maxWidth`（写了也不生效），别再用它限宽。`activity_settings.xml` 里还留着这个写法，宽屏下设置页按钮仍会拉满。
+- targetSdk 37 强制全面屏：两个 Activity 都用 `enableEdgeToEdge()` + 根布局 `padForSystemBars()`（`Insets.kt`）留出状态栏/导航栏/挖孔。主题无 ActionBar：AppCompat 的 ActionBar 在强制全面屏下会盖住内容（设置页标题曾被挡住），设置页返回走系统返回手势/键。
+- 折叠/展开不重建 MainActivity（manifest `configChanges`），在 `onConfigurationChanged` 里重新 `setContentView` 选新布局，日志和执行中的操作都保留。`TvClient` 在 IO 线程写日志，`appendLog` 必须切主线程。
 - CI 必须在 `latest` Release 附带 `update.json`，内含 `versionCode` / `versionName` / `notes`，客户端依赖它判断版本；Release body 里的 `VERSION_CODE=` / `VERSION_NAME=` 仅作人可读记录，改动时需同步。
 - 发布渠道：固定 tag `latest`（APK）/ `latest-exe` / `latest-msix` 原地覆盖供直接下载和更新检测；每次 push 另发带版本的 Release（`v1.1.<run>-android` / `-windows`），让列表能看出新版本。两个 workflow 的 `run_number` 独立计数，版本号不同是正常的。
 - CI 构建 MSIX 前必须执行 `Import-PfxCertificate` 把 `cert/TvController.pfx` 导入 `Cert:\CurrentUser\My`。csproj 指定了 `PackageCertificateThumbprint`，MSBuild 按指纹从证书存储找证书；CI runner 是干净环境，不导入就会静默产出未签名包（警告 APPX0102/0105/0107，构建仍"成功"但装不上）。本机因证书已导入所以验证不出这个问题。
@@ -88,6 +91,7 @@ dotnet publish -c Release -p:Platform=x64 -p:UseMsix=true -o "$env:TEMP\tvc-msix
 ## 电视 / ADB 环境（2026-11-18 实测）
 
 - 电视：TCL 55G60E，Android TV，无 GMS，armv7。
+- 开启 ADB（TCL 隐藏入口，不是常规的连点版本号）：电视进入「系统信息」页面，用遥控器依次按 **上 → 下 → 左 → 右**，即可打开 ADB。之后电脑上 `adb connect 192.168.3.126:5555`，电视弹出授权框时允许。Android 端打包的 `android/app/src/main/assets/adbkey` 就是电视已授权的主机密钥，所以手机端不用再授权。
 - ADB：`192.168.3.126:5555`；adb 路径 `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`（`TvPower.ResolveAdb()` 会回退到 PATH）。
 - 待机模式必须选「小程序待机」（智能音箱模式）：Wi-Fi 和 ADB 保持在线，屏幕约 2 分钟后变黑。判定标志：`dumpsys window` 里出现 `SoundBoxDefaultActivity`（`com.tcl.walleve/...`）。
 - 电源键 `input keyevent 26`：

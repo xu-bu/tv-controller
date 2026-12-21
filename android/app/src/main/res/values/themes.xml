@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.TvController" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
+    <!-- 无 ActionBar：布局里已有标题；targetSdk 35+ 强制全面屏，状态栏由 enableEdgeToEdge 处理。 -->
+    <style name="Theme.TvController" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">#FF6750A4</item>
-        <item name="colorPrimaryDark">#FF493C82</item>
-        <item name="colorAccent">#FF6750A4</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#FFFFFFFF</item>
+        <item name="colorPrimaryVariant">#FF493C82</item>
+        <item name="colorSecondary">#FF6750A4</item>
     </style>
+
 </resources>
