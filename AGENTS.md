@@ -69,7 +69,7 @@ dotnet publish -c Release -p:Platform=x64 -p:UseMsix=true -o "$env:TEMP\tvc-msix
 - `SettingsActivity.kt`：主界面标题栏「设置」按钮进入；显示 `versionName (versionCode)`（从 PackageManager 读），「检测更新」按钮强制检查（force=true，忽略节流），结果在页面内显示。
 - `UpdatePrompt.kt`：共用弹窗逻辑（稍后 / 前往下载），点「前往下载」用 `ACTION_VIEW` 打开浏览器到 GitHub `releases/latest`，由用户在网页上下载安装（不用 App 内 `DownloadManager`）。MainActivity 与 SettingsActivity 都调它。
 - 布局适配阔折叠/平板（主界面）：`layout/activity_main.xml` 窄屏上按钮下日志；`layout-w720dp/activity_main.xml` 宽屏左按钮右日志。两者共用 `panel_controls.xml` / `panel_log.xml`，按钮和日志只改这两个文件。按钮高度在 `values/dimens.xml`（矮屏，如外屏、横屏）与 `values-h560dp/dimens.xml` 两套。
-- `LinearLayout` 不支持 `android:maxWidth`（写了也不生效），别再用它限宽。`activity_settings.xml` 里还留着这个写法，宽屏下设置页按钮仍会拉满。
+- `LinearLayout` 不支持 `android:maxWidth`（写了也不生效），别用它限宽。宽屏限宽用 `layout-w720dp` 变体：设置页内容在 `panel_settings.xml`，`layout-w720dp/activity_settings.xml` 把它限宽 `settings_content_width`（480dp）并居中。
 - targetSdk 37 强制全面屏：两个 Activity 都用 `enableEdgeToEdge()` + 根布局 `padForSystemBars()`（`Insets.kt`）留出状态栏/导航栏/挖孔。主题无 ActionBar：AppCompat 的 ActionBar 在强制全面屏下会盖住内容（设置页标题曾被挡住），设置页返回走系统返回手势/键。
 - 折叠/展开不重建 MainActivity（manifest `configChanges`），在 `onConfigurationChanged` 里重新 `setContentView` 选新布局，日志和执行中的操作都保留。`TvClient` 在 IO 线程写日志，`appendLog` 必须切主线程。
 - CI 必须在 `latest` Release 附带 `update.json`，内含 `versionCode` / `versionName` / `notes`，客户端依赖它判断版本；Release body 里的 `VERSION_CODE=` / `VERSION_NAME=` 仅作人可读记录，改动时需同步。

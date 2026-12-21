@@ -6,4 +6,5 @@
     <dimen name="section_gap">16dp</dimen>
     <dimen name="page_padding">24dp</dimen>
     <dimen name="controls_pane_width">400dp</dimen>
+    <dimen name="settings_content_width">480dp</dimen>
 </resources>
