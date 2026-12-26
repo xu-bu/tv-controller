@@ -61,6 +61,12 @@ dotnet publish -c Release -p:Platform=x64 -p:UseMsix=true -o "$env:TEMP\tvc-msix
 - 工具链：Gradle 9.9.2 / AGP 9.5.0 / Kotlin 2.4.21 / compileSdk 37；`gradle.properties` 里 `android.builtInKotlin=false`、`android.newDsl=false` 是 AGP 9 的临时 opt-out。
 - 版本号：CI 用 `-PversionCodeOverride=$run_number -PversionNameOverride=1.1.$run_number` 注入，`build.gradle.kts` 读这两个属性；本地默认 2 / 1.1。`run_number` 单调递增，保证更新检测能判断新旧。
 
+### Android 17 本地网络权限（关键）
+
+- `targetSdk=37` 的应用在 Android 17 上**默认被禁止访问局域网 TCP/UDP**（socket SYN 被系统静默丢弃，表现为连接超时，`/proc/net/tcp6` 里长期 `SYN_SENT`，电视端收不到包）。必须用 `ACCESS_LOCAL_NETWORK` 运行时权限（属于 `NEARBY_DEVICES` 权限组）。
+- `AndroidManifest.xml` 声明 `android.permission.ACCESS_LOCAL_NETWORK`；`MainActivity` 在 `onResume` 首次进入时主动申请，并在点击按钮前兜底检查；未授权时请求权限并在回调里继续执行 `pendingAction`，拒绝则显示中文提示引导去系统设置。低版本 `Build.VERSION.SDK_INT < 37` 直接放行。
+- 排查此类"PC 正常、手机 App 连不上电视"时，先核对 `targetSdk` 与本地网络权限，再看密钥/ADB 授权；Android 17 上 `adb shell pm grant` 对 shell 也不可用（缺 `GRANT_RUNTIME_PERMISSIONS`），必须装带该权限声明的新包。
+
 ### 更新检测（参考 bdFun）
 
 - `UpdateChecker.kt`：冷启动读 latest Release 附件 `update.json`（CDN 路径 `releases/download/latest/update.json?t=<时间戳>`，绕开缓存），解析 `versionCode` / `versionName` 与本地比较；24 小时节流，仅成功才写 `last_check`，DEBUG 包不自动检查（手动按钮仍可用）。`UpdateInfo.releaseUrl` 固定为本仓库 `releases/latest`，不在 App 内下载。

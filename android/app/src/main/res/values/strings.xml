@@ -18,4 +18,5 @@
     <string name="settings_version_placeholder">versionName (versionCode)</string>
     <string name="btn_check_update">检测更新</string>
     <string name="settings_check_hint">点击检测是否有新版本</string>
+    <string name="local_network_denied">需要「本地网络」权限才能连接电视，请在系统设置 → 应用 → 电视遥控 → 权限中允许「附近设备 / 本地网络」</string>
 </resources>

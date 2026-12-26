@@ -1,7 +1,10 @@
 package com.tvcontroller.app
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
@@ -9,7 +12,9 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -28,6 +33,23 @@ class MainActivity : AppCompatActivity() {
     private lateinit var buttons: List<Button>
     private var job: Job? = null
     private val logBuilder = StringBuilder()
+    private var pendingAction: (suspend () -> String)? = null
+    private var permissionAsked = false
+
+    // Android 17 起 targetSdk>=37 的应用默认无法访问局域网 TCP/UDP，必须先拿到运行时权限。
+    private val requestLocalNetwork = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val action = pendingAction
+        pendingAction = null
+        if (granted) {
+            appendLog("本地网络权限已授予")
+            if (action != null) runInternal(action)
+        } else {
+            appendLog("本地网络权限被拒绝")
+            statusText.text = getString(R.string.local_network_denied)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -40,6 +62,14 @@ class MainActivity : AppCompatActivity() {
 
     // 折叠/展开、旋转由 manifest 的 configChanges 交给这里：重新加载布局（按新宽度选 layout-w720dp），
     // 但不重建 Activity，执行中的操作和日志都保留。
+    override fun onResume() {
+        super.onResume()
+        if (!permissionAsked) {
+            permissionAsked = true
+            ensureLocalNetworkPermission(null)
+        }
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val status = statusText.text
@@ -96,6 +126,23 @@ class MainActivity : AppCompatActivity() {
 
     private fun run(action: suspend () -> String) {
         if (job?.isActive == true) return
+        if (!ensureLocalNetworkPermission(action)) return
+        runInternal(action)
+    }
+
+    /** 返回 true 表示已有权限可执行；false 表示已发起权限申请，由回调继续执行 pendingAction。 */
+    private fun ensureLocalNetworkPermission(action: (suspend () -> String)?): Boolean {
+        if (Build.VERSION.SDK_INT < 37 ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) ==
+            PackageManager.PERMISSION_GRANTED
+        ) return true
+        appendLog("请求本地网络权限")
+        pendingAction = action
+        requestLocalNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        return false
+    }
+
+    private fun runInternal(action: suspend () -> String) {
         setBusy(true, "执行中…")
         job = lifecycleScope.launch {
             try {
