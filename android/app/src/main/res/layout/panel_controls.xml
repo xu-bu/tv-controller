@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 标题 + 按钮 + 状态。放在 ScrollView 里，矮屏（外屏、横屏）可滚动，不被裁掉。 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/controlsScroll"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
@@ -53,15 +54,34 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/section_gap"
+            android:baselineAligned="false"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnOpenBili"
+                android:id="@+id/btnOpen"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/main_button_height"
                 android:layout_weight="1"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
                 android:text="@string/btn_open_bili"
-                android:textSize="18sp" />
+                android:textAllCaps="false"
+                android:textSize="18sp"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.TvController.SplitStart" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOpenMore"
+                android:layout_width="44dp"
+                android:layout_height="@dimen/main_button_height"
+                android:layout_marginStart="1dp"
+                android:contentDescription="@string/btn_open_more"
+                android:minWidth="0dp"
+                android:paddingStart="0dp"
+                android:paddingEnd="0dp"
+                app:icon="@drawable/ic_chevron_right"
+                app:iconGravity="textStart"
+                app:iconPadding="0dp"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.TvController.SplitEnd" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSleep"
@@ -69,7 +89,7 @@
                 android:layout_width="0dp"
                 android:layout_height="@dimen/main_button_height"
                 android:layout_marginStart="12dp"
-                android:layout_weight="1"
+                android:layout_weight="0.8"
                 android:text="@string/btn_sleep"
                 android:textSize="18sp" />
         </LinearLayout>

@@ -14,6 +14,9 @@ class TvClient(private val log: (String) -> Unit) {
         private const val HOST = "192.168.3.126"
         private const val PORT = 5555
         private const val BILIBILI = "com.xiaodianshi.tv.yst"
+        // 官方 YouTube TV 在无 GMS 的电视上联不了网，用 SmartTube
+        private const val SMARTTUBE = "org.smarttube.stable"
+        private const val STANDBY = "SoundBoxDefaultActivity"
     }
 
     private var identityReady = false
@@ -79,23 +82,68 @@ class TvClient(private val log: (String) -> Unit) {
         return response.output
     }
 
-    suspend fun openBilibili(context: Context): String = withKadb(context) { kadb ->
+    suspend fun open(context: Context, target: OpenTarget): String = when (target) {
+        OpenTarget.BILIBILI ->
+            launchApp(context, "哔哩哔哩", BILIBILI, "am start -n $BILIBILI/.ui.main.MainActivity")
+        // monkey 按包名找启动 Activity，不依赖 SmartTube 的类名；电视无实体键，不加 --pct-syskeys 0 可能直接退出
+        OpenTarget.YOUTUBE -> launchApp(
+            context, "YouTube（SmartTube）", SMARTTUBE,
+            "monkey -p $SMARTTUBE -c android.intent.category.LAUNCHER " +
+                "-c android.intent.category.LEANBACK_LAUNCHER --pct-syskeys 0 1"
+        )
+        OpenTarget.TV -> wake(context)
+    }
+
+    private suspend fun launchApp(
+        context: Context, name: String, packageName: String, command: String
+    ): String = withKadb(context) { kadb ->
         writeLog("探测 ADB 通道")
         val probe = shell(kadb, "echo KADB_OK")
         if (!probe.contains("KADB_OK")) {
             throw IllegalStateException("ADB 通道探测失败：${probe.trim().take(120)}")
         }
-        writeLog("通道正常，启动哔哩哔哩 $BILIBILI")
-        shell(kadb, "am start -n $BILIBILI/.ui.main.MainActivity")
+        writeLog("通道正常，启动$name $packageName")
+        if (shell(kadb, command).contains("No activities found")) {
+            return@withKadb "电视上没有安装$name"
+        }
         var entered = false
         for (i in 0 until 10) {
             delay(300)
-            if (isForeground(shell(kadb, "dumpsys window"), BILIBILI)) {
+            if (isForeground(shell(kadb, "dumpsys window"), packageName)) {
                 entered = true
                 break
             }
         }
-        if (entered) "已进入哔哩哔哩" else "启动指令已发送，请查看电视屏幕"
+        if (entered) "已进入$name" else "启动指令已发送，请查看电视屏幕"
+    }
+
+    /** 从小程序待机唤醒，流程与桌面版 WakeAsync 一致。 */
+    private suspend fun wake(context: Context): String = withKadb(context) { kadb ->
+        val probe = shell(kadb, "echo KADB_OK")
+        if (!probe.contains("KADB_OK")) {
+            throw IllegalStateException("ADB 通道探测失败：${probe.trim().take(120)}")
+        }
+        // 非待机时按电源键会弹出电源菜单并倒计时熄屏，所以必须先判断
+        if (!shell(kadb, "dumpsys window").contains(STANDBY)) {
+            return@withKadb "电视已经是唤醒状态"
+        }
+        writeLog("发送电源键")
+        shell(kadb, "input keyevent 26")
+        delay(12_000)
+        var dump = shell(kadb, "dumpsys window")
+        if (dump.contains(STANDBY)) {
+            writeLog("仍在待机画面，再发一次电源键")
+            shell(kadb, "input keyevent 26")
+            delay(9_000)
+            dump = shell(kadb, "dumpsys window")
+        }
+        if (dump.contains("shutdowndialog")) {
+            writeLog("检测到电源菜单，按返回关闭")
+            shell(kadb, "input keyevent 4")
+            delay(2_000)
+            dump = shell(kadb, "dumpsys window")
+        }
+        if (dump.contains(STANDBY)) "开机指令已发送，但电视仍停留在待机画面" else "电视已唤醒"
     }
 
     suspend fun sleep(context: Context): String = withKadb(context) { kadb ->

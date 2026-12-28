@@ -22,17 +22,32 @@
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="16" Margin="0,12"
                     HorizontalAlignment="Center">
-            <Button x:Name="WakeButton" Click="WakeButton_Click"
-                    AutomationProperties.Name="打开B站"
-                    Width="170" Height="150" Style="{StaticResource AccentButtonStyle}">
-                <StackPanel Spacing="10">
-                    <FontIcon Glyph="&#xE7E8;" FontSize="34" />
-                    <TextBlock Text="打开B站" FontSize="20" HorizontalAlignment="Center" />
-                </StackPanel>
-            </Button>
+            <StackPanel Orientation="Horizontal" Spacing="1">
+                <Button x:Name="OpenButton" Click="OpenButton_Click"
+                        Width="161" Height="150" CornerRadius="4,0,0,4"
+                        Style="{StaticResource AccentButtonStyle}">
+                    <StackPanel Spacing="10">
+                        <FontIcon Glyph="&#xE7E8;" FontSize="34" />
+                        <TextBlock x:Name="OpenButtonText" FontSize="20" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="OpenMoreButton"
+                        AutomationProperties.Name="切换打开目标"
+                        Width="38" Height="150" Padding="0" CornerRadius="0,4,4,0"
+                        Style="{StaticResource AccentButtonStyle}">
+                    <Button.Flyout>
+                        <MenuFlyout x:Name="OpenMenu" Placement="BottomEdgeAlignedRight">
+                            <RadioMenuFlyoutItem Text="打开B站" Tag="Bilibili" Click="OpenMenuItem_Click" />
+                            <RadioMenuFlyoutItem Text="打开YouTube" Tag="YouTube" Click="OpenMenuItem_Click" />
+                            <RadioMenuFlyoutItem Text="打开电视" Tag="Tv" Click="OpenMenuItem_Click" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                    <FontIcon Glyph="&#xE76C;" FontSize="14" />
+                </Button>
+            </StackPanel>
             <Button x:Name="SleepButton" Click="SleepButton_Click"
                     AutomationProperties.Name="关机"
-                    Width="170" Height="150">
+                    Width="140" Height="150">
                 <StackPanel Spacing="10">
                     <FontIcon Glyph="&#xE708;" FontSize="34" />
                     <TextBlock Text="关机" FontSize="20" HorizontalAlignment="Center" />

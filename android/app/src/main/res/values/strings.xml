@@ -3,6 +3,9 @@
     <string name="app_name">电视遥控</string>
     <string name="subtitle">TCL 55G60E · 192.168.3.126</string>
     <string name="btn_open_bili">打开B站</string>
+    <string name="btn_open_youtube">打开YouTube</string>
+    <string name="btn_open_tv">打开电视</string>
+    <string name="btn_open_more">切换打开目标</string>
     <string name="btn_sleep">关机</string>
     <string name="btn_sleep_hint">进入待机</string>
     <string name="btn_back">返回</string>

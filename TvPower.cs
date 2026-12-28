@@ -2,6 +2,13 @@ using System.Diagnostics;
 
 namespace TvController;
 
+public enum OpenTarget
+{
+    Bilibili,
+    YouTube,
+    Tv
+}
+
 public sealed class TvPower
 {
     private const string Device = "192.168.3.126:5555";
@@ -9,6 +16,8 @@ public sealed class TvPower
     private const string StandbyMarker = "SoundBoxDefaultActivity";
     private const string PowerDialogMarker = "shutdowndialog";
     private const string BilibiliPackage = "com.xiaodianshi.tv.yst";
+    // 官方 YouTube TV 在无 GMS 的电视上联不了网，用 SmartTube
+    private const string SmartTubePackage = "org.smarttube.stable";
 
     private static readonly string Adb = ResolveAdb();
     private readonly Action<string> _log;
@@ -118,7 +127,17 @@ public sealed class TvPower
         return "未能确认电视进入待机，请查看电视屏幕";
     }
 
-    public async Task<string> WakeAndOpenBilibiliAsync()
+    public Task<string> OpenAsync(OpenTarget target) => target switch
+    {
+        OpenTarget.Bilibili => WakeAndLaunchAsync("哔哩哔哩", BilibiliPackage,
+            $"am start -n {BilibiliPackage}/.ui.main.MainActivity"),
+        // monkey 按包名找启动 Activity，不依赖 SmartTube 的类名；电视无实体键，不加 --pct-syskeys 0 可能直接退出
+        OpenTarget.YouTube => WakeAndLaunchAsync("YouTube（SmartTube）", SmartTubePackage,
+            $"monkey -p {SmartTubePackage} -c android.intent.category.LAUNCHER -c android.intent.category.LEANBACK_LAUNCHER --pct-syskeys 0 1"),
+        _ => WakeAsync()
+    };
+
+    private async Task<string> WakeAndLaunchAsync(string name, string package, string command)
     {
         Log("连接 " + Device);
         await Run($"connect {Device}", 8000);
@@ -127,27 +146,31 @@ public sealed class TvPower
         {
             // 小程序待机下系统仍是 Awake、ADB 在线，直接拉起应用即可点亮屏幕，
             // 无需按电源键再死等十几秒（那段时间电视早回到主页空转）。
-            return await LaunchBilibiliAsync();
+            return await LaunchAsync(name, package, command);
         }
 
         Log("ADB 不在线，尝试电源键唤醒");
         var wakeResult = await WakeAsync();
-        var launchResult = await LaunchBilibiliAsync();
+        var launchResult = await LaunchAsync(name, package, command);
         return wakeResult + "；" + launchResult;
     }
 
-    private async Task<string> LaunchBilibiliAsync()
+    private async Task<string> LaunchAsync(string name, string package, string command)
     {
-        Log("启动哔哩哔哩 " + BilibiliPackage);
-        await Run($"-s {Device} shell am start -n {BilibiliPackage}/.ui.main.MainActivity", 5000);
+        Log($"启动{name} {package}");
+        var output = await Run($"-s {Device} shell {command}", 10000);
+        if (output.Contains("No activities found"))
+        {
+            return "电视上没有安装" + name;
+        }
 
         for (var i = 0; i < 10; i++)
         {
             await Task.Delay(300);
             var dump = await WindowDumpAsync();
-            if (IsForeground(dump, BilibiliPackage))
+            if (IsForeground(dump, package))
             {
-                return "已进入哔哩哔哩";
+                return "已进入" + name;
             }
         }
 

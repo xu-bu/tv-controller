@@ -14,6 +14,7 @@ import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
@@ -95,7 +96,9 @@ class MainActivity : AppCompatActivity() {
         fun bind(id: Int, action: suspend () -> String): Button =
             findViewById<Button>(id).apply { setOnClickListener { run(action) } }
         buttons = listOf(
-            bind(R.id.btnOpenBili) { client.openBilibili(this) },
+            bind(R.id.btnOpen) { client.open(this, OpenTarget.load(this)) }
+                .apply { setText(OpenTarget.load(context).label) },
+            findViewById<Button>(R.id.btnOpenMore).apply { setOnClickListener { showOpenMenu(it) } },
             bind(R.id.btnSleep) { client.sleep(this) },
             bind(R.id.btnBack) { client.back(this) },
             bind(R.id.btnHome) { client.home(this) },
@@ -111,6 +114,24 @@ class MainActivity : AppCompatActivity() {
         logText.text = logBuilder.toString()
         scrollLogToEnd()
         setBusy(job?.isActive == true, null)
+    }
+
+    /** 选中即执行，并记住为主按钮的默认动作。 */
+    private fun showOpenMenu(anchor: View) {
+        val current = OpenTarget.load(this)
+        PopupMenu(this, anchor).apply {
+            OpenTarget.entries.forEach { target ->
+                menu.add(0, target.ordinal, target.ordinal, target.label).isChecked = target == current
+            }
+            menu.setGroupCheckable(0, true, true)
+            setOnMenuItemClickListener { item ->
+                val target = OpenTarget.entries[item.itemId]
+                OpenTarget.save(this@MainActivity, target)
+                findViewById<Button>(R.id.btnOpen).setText(target.label)
+                this@MainActivity.run { client.open(this@MainActivity, target) }
+                true
+            }
+        }.show()
     }
 
     private fun checkUpdateOnLaunch() {

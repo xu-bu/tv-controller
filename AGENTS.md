@@ -1,6 +1,6 @@
 # tv-controller
 
-WinUI 3 桌面遥控器，控制 TCL 55G60E 电视（192.168.3.126）。当前只有两个按钮：开机（从「小程序待机」唤醒）和关机（进入「小程序待机」）。
+WinUI 3 桌面遥控器，控制 TCL 55G60E 电视（192.168.3.126）。主按钮可切换打开 B站 / YouTube / 电视（从「小程序待机」唤醒），另有关机（进入「小程序待机」）、返回、主页、音量、静音。
 
 ## 技术栈
 
@@ -108,6 +108,7 @@ dotnet publish -c Release -p:Platform=x64 -p:UseMsix=true -o "$env:TEMP\tvc-msix
 
 ## 按钮语义
 
+- 打开（主按钮 + 右侧「>」菜单）：菜单有 打开B站 / 打开YouTube / 打开电视，选中即执行并记住，下次启动主按钮就是上次的选项，默认 B站。桌面版存 `%LOCALAPPDATA%\TvController\open-target.txt`，Android 存 SharedPreferences（`OpenTarget.kt`）。YouTube 打开的是 SmartTube；「打开电视」即下面的开机流程。
 - 开机：`connect` → `get-state` 校验 → 若在待机画面则发 `26`，等 12 秒复核；仍在待机则重发一次；若电源菜单残留则发 `4` 关闭。
 - 关机（两步，必须显式确认）：`connect` → 校验 → 未待机则发 `26` 打开电源菜单 → 轮询等 `com.tcl.shutdowndialog` 窗口出现（最多约 6 秒）→ 发 `19`（左移到最左的「熄屏」，防止焦点在「关机」上）→ 发 `66` 确认 → 轮询 `SoundBoxDefaultActivity` 最多 12 秒确认。菜单未出现就返回失败，不乱按键。
 - 电源菜单有四个选项：熄屏 / 关机 / 延时关机 / 艺生活，默认高亮「熄屏」，底部有 13 秒倒计时自动进入智能音箱模式。不要依赖倒计时：焦点可能被改变，且选中「关机」会深度关机、ADB 掉线。
